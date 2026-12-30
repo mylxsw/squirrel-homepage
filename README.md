@@ -71,3 +71,13 @@ export default defineConfig([
   },
 ])
 ```
+
+## Build from a fresh worktree or clone
+
+```bash
+./scripts/build-with-buildberth.sh
+```
+
+This writes `dist/`, as `npm run build` does. It builds in a shared [BuildBerth](https://github.com/mylxsw/buildberth) slot, so a new worktree needs no `node_modules` of its own, and `npm ci` runs again only when `package.json`, the lockfile, `.npmrc`, npm settings, `NODE_ENV` or the Node/npm version change.
+
+The slot sees committed files only. With uncommitted changes, an untracked `.env*` or `.npmrc`, or no `buildberth` on `PATH`, the script says why and builds natively in your checkout instead. That native build installs only if `node_modules` is missing. A failed build in the slot makes the next one reinstall. To force a reinstall, run `buildberth prune --project squirrel-homepage --days 0 --apply`.
