@@ -70,6 +70,9 @@ if [ "${1-}" = --in-slot ]; then
 fi
 [ "$#" -eq 0 ] || fail "this script takes no arguments" 2
 
+[ ! -L "$output" ] && { [ ! -e "$output" ] || [ -d "$output" ]; } ||
+  fail "$output is a link or not a directory; refusing to replace it"
+
 native() {
   echo "build-with-buildberth: $1; building natively in this checkout" >&2
   cd "$root"
@@ -108,9 +111,6 @@ case $(buildberth run --help 2>&1 || true) in
     set --
     ;;
 esac
-
-[ ! -L "$output" ] && { [ ! -e "$output" ] || [ -d "$output" ]; } ||
-  fail "$output is a link or not a directory; refusing to replace it"
 
 staging=$(mktemp -d "$output.buildberth.XXXXXX")
 trap 'rm -rf "$staging"' EXIT
