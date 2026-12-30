@@ -56,12 +56,35 @@ native() {
 command -v buildberth >/dev/null 2>&1 || native "buildberth is not on PATH"
 changes=$(git -C "$root" status --porcelain --untracked-files=normal 2>/dev/null) ||
   native "this is not a Git checkout"
-[ -z "$changes" ] || native "the checkout has uncommitted changes"
 # Ignored settings never reach the slot.
 settings=$(git -C "$root" ls-files --others -- ':(top,glob).env*' ':(top).npmrc')
 [ -z "$settings" ] || native "the slot would not see $(printf '%s' "$settings" | tr '\n' ' ')"
 
 cd "$root"
+case $(buildberth run --help 2>&1 || true) in
+  *-worktree*)
+    # --worktree builds the files on disk, including uncommitted edits. It takes
+    # new files only by name: pass those under src/ and public/, and leave any
+    # other new file to the native build.
+    other=$(git ls-files --others --exclude-standard -- . ':(exclude)src' ':(exclude)public' ':(exclude)dist.*')
+    [ -z "$other" ] || native "new files outside src/ and public/ need a native build ($(printf '%s' "$other" | tr '\n' ' '))"
+    new_files=$(git ls-files -z --others --exclude-standard -- src public | tr '\0' '\n')
+    set -f
+    IFS='
+'
+    set -- --worktree
+    for file in $new_files; do
+      set -- "$@" --include "$file"
+    done
+    set +f
+    unset IFS
+    ;;
+  *)
+    [ -z "$changes" ] || native "this buildberth cannot build uncommitted changes"
+    set --
+    ;;
+esac
+
 exec buildberth run --project squirrel-homepage --profile npm-vite \
-  --keep node_modules --slots 2 --wait 300 -- \
+  "$@" --keep node_modules --slots 2 --wait 300 -- \
   sh scripts/build-with-buildberth.sh --in-slot "$root/dist"
